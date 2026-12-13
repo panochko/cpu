@@ -1,7 +1,9 @@
 name: CI
 on: [push, pull_request]
+
 jobs:
-  check:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,10 +16,20 @@ jobs:
         uses: golangci/golangci-lint-action@v8
         with:
           version: v2.5.0
-      - name: Golden tests
-        run: go test -v -run '^TestGolden$' . 2>&1 | tee golden-report.txt
-      - name: Unit tests and coverage
-        run: go test -v -coverpkg=./... -cover ./...
+
+  golden:
+    name: Golden tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run golden tests
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -v -run '^TestGolden$' . 2>&1 | tee golden-report.txt
       - name: Golden report
         if: always()
         run: |
@@ -27,3 +39,14 @@ jobs:
             grep -E '^\s*(--- |ok|FAIL|PASS)' golden-report.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run unit tests with coverage
+        run: go test -v -coverpkg=./... -cover ./...
