@@ -51,8 +51,7 @@ hexdigit ::= digit | "a" | ... | "f" | "A" | ... | "F"
 8. [Модель процессора и схемы](#модель-процессора)
 9. [Микрокод](#микрокод)
 10. [Тестирование](#тестирование)
-11. [Задание преподавателя: факториал 4](#задание-преподавателя-факториал-4)
-12. [Слабые места и как они обрабатываются](#слабые-места-и-как-они-обрабатываются)
+11. [Слабые места и как они обрабатываются](#слабые-места-и-как-они-обрабатываются)
 
 ## Быстрый старт
 
@@ -629,63 +628,6 @@ go test -update .                  # перезаписать эталоны п�
 | expressions | 160606 | 247444 | 1.54× | 9.4 % |
 | factorial | 2741 | 3590 | 1.31× | 13.7 % |
 
-## Задание преподавателя: факториал 4
-
-Нужно было написать функцию на языке и показать генерацию ассемблера. Программа [examples/factorial.lisp](examples/factorial.lisp):
-
-```lisp
-(defun factorial (n)
-  (if (<= n 1)
-      1
-      (* n (factorial (- n 1)))))
-
-(print-int (factorial 4))
-(print-char #\newline)
-```
-
-Транслятор строит инструкции так (листинг `factorial` из [golden/factorial.yml](golden/factorial.yml)):
-
-```text
-0048 - 1A170000 - push fp                  ; prologue: save old FP
-004C - 01161700 - mov sp, fp               ;           FP <- SP
-0050 - 04201600 00000000 - sub #0, sp      ;           no locals
-0058 - 01571000 00000008 - mov [fp+8], r0  ; r0 <- n (the argument)
-0060 - 0D201000 00000001 - cmp #1, r0      ; (<= n 1)
-0068 - 15200000 00000080 - jg #128         ; n > 1: go to the recursive case
-0070 - 01201000 00000001 - mov #1, r0      ; base case: result 1
-0078 - 10200000 000000BC - jmp #188        ; to the epilogue
-0080 - 01571000 00000008 - mov [fp+8], r0  ; r0 <- n
-0088 - 1A100000 - push r0                  ; keep n on the stack
-008C - 01571000 00000008 - mov [fp+8], r0  ; r0 <- n
-0094 - 04201000 00000001 - sub #1, r0      ; n - 1
-009C - 1A100000 - push r0                  ; argument
-00A0 - 18200000 00000048 - call #72        ; recursive call
-00A8 - 02201600 00000004 - add #4, sp      ; caller removes the argument
-00B0 - 01101100 - mov r0, r1               ; r1 <- (factorial (- n 1))
-00B4 - 1B001000 - pop r0                   ; r0 <- n
-00B8 - 06111000 - mul r1, r0               ; r0 <- n * (factorial (- n 1))
-00BC - 01171600 - mov fp, sp               ; epilogue
-00C0 - 1B001700 - pop fp
-00C4 - 19000000 - ret                      ; result in r0
-```
-
-Запуск:
-
-```console
-$ go run ./cmd/translator examples/factorial.lisp /tmp/f.bin
-$ go run ./cmd/machine /tmp/f.bin
-24
-
-stop: halt
-ticks: 2741
-instructions: 135
-cache read hits: 208
-cache read misses: 33
-memory writes: 26
-stall ticks: 1554
-```
-
-Стек при вызове `(factorial 4)` растёт на кадр (4 слова: аргумент, адрес возврата, старый FP, сохранённое `n`) на каждый уровень рекурсии (4, 3, 2, 1), затем кадры снимаются в обратном порядке, умножая результат: 1, 2, 6, 24.
 
 ## Слабые места и как они обрабатываются
 
