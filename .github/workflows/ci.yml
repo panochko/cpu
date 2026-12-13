@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.5.0
+      - name: Golden tests
+        run: go test -v -run '^TestGolden$' . 2>&1 | tee golden-report.txt
+      - name: Unit tests and coverage
+        run: go test -v -coverpkg=./... -cover ./...
+      - name: Golden report
+        if: always()
+        run: |
+          {
+            echo '## Golden tests'
+            echo '```'
+            grep -E '^\s*(--- |ok|FAIL|PASS)' golden-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

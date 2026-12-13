@@ -1,0 +1,157 @@
+in_source: |2+
+  ; Teacher's task: factorial of 4, recursive implementation.
+  ; The function is translated to a CISC subroutine (call/ret + stack frame),
+  ; main prints the result: 24.
+  (defun factorial (n)
+    (if (<= n 1)
+        1
+        (* n (factorial (- n 1)))))
+
+  (print-int (factorial 4))
+  (print-char #\newline)
+in_input: ""
+in_log_head: 40
+in_log_tail: 10
+out_code: |2+
+  # code
+  0000 - 01161700 - mov sp, fp ; main
+  0004 - 04201600 00000000 - sub #0, sp ; main
+  000C - 1A200000 00000004 - push #4 ; (factorial 4)
+  0014 - 18200000 00000048 - call #72 ; (factorial 4)
+  001C - 02201600 00000004 - add #4, sp ; (factorial 4)
+  0024 - 1A100000 - push r0 ; (print-int (factorial 4))
+  0028 - 18200000 000000C8 - call #200 ; (print-int (factorial 4))
+  0030 - 02201600 00000004 - add #4, sp ; (print-int (factorial 4))
+  0038 - 01201000 0000000A - mov #10, r0 ; (print-char 10)
+  0040 - 1D100001 - out r0, 1 ; (print-char 10)
+  0044 - 00000000 - halt ; main
+  0048 - 1A170000 - push fp ; (defun factorial (n) ...)
+  004C - 01161700 - mov sp, fp ; (defun factorial (n) ...)
+  0050 - 04201600 00000000 - sub #0, sp ; (defun factorial (n) ...)
+  0058 - 01571000 00000008 - mov [fp+8], r0 ; (if (<= n 1) 1 (* n (factorial (- n 1))))
+  0060 - 0D201000 00000001 - cmp #1, r0 ; (if (<= n 1) 1 (* n (factorial (- n 1))))
+  0068 - 15200000 00000080 - jg #128 ; (if (<= n 1) 1 (* n (factorial (- n 1))))
+  0070 - 01201000 00000001 - mov #1, r0 ; (if (<= n 1) 1 (* n (factorial (- n 1))))
+  0078 - 10200000 000000BC - jmp #188 ; (if (<= n 1) 1 (* n (factorial (- n 1))))
+  0080 - 01571000 00000008 - mov [fp+8], r0 ; (* n (factorial (- n 1)))
+  0088 - 1A100000 - push r0 ; (* n (factorial (- n 1)))
+  008C - 01571000 00000008 - mov [fp+8], r0 ; (- n 1)
+  0094 - 04201000 00000001 - sub #1, r0 ; (- n 1)
+  009C - 1A100000 - push r0 ; (factorial (- n 1))
+  00A0 - 18200000 00000048 - call #72 ; (factorial (- n 1))
+  00A8 - 02201600 00000004 - add #4, sp ; (factorial (- n 1))
+  00B0 - 01101100 - mov r0, r1 ; (* n (factorial (- n 1)))
+  00B4 - 1B001000 - pop r0 ; (* n (factorial (- n 1)))
+  00B8 - 06111000 - mul r1, r0 ; (* n (factorial (- n 1)))
+  00BC - 01171600 - mov fp, sp ; (defun factorial (n) ...)
+  00C0 - 1B001700 - pop fp ; (defun factorial (n) ...)
+  00C4 - 19000000 - ret ; (defun factorial (n) ...)
+  00C8 - 1A170000 - push fp ; (defun print-int (n) ...)
+  00CC - 01161700 - mov sp, fp ; (defun print-int (n) ...)
+  00D0 - 04201600 00000000 - sub #0, sp ; (defun print-int (n) ...)
+  00D8 - 01571000 00000008 - mov [fp+8], r0 ; (if (< n 0) (progn (print-char 45) (print-neg n)) (print-...
+  00E0 - 0D201000 00000000 - cmp #0, r0 ; (if (< n 0) (progn (print-char 45) (print-neg n)) (print-...
+  00E8 - 16200000 0000011C - jge #284 ; (if (< n 0) (progn (print-char 45) (print-neg n)) (print-...
+  00F0 - 01201000 0000002D - mov #45, r0 ; (print-char 45)
+  00F8 - 1D100001 - out r0, 1 ; (print-char 45)
+  00FC - 1A570000 00000008 - push [fp+8] ; (print-neg n)
+  0104 - 18200000 00000154 - call #340 ; (print-neg n)
+  010C - 02201600 00000004 - add #4, sp ; (print-neg n)
+  0114 - 10200000 00000140 - jmp #320 ; (if (< n 0) (progn (print-char 45) (print-neg n)) (print-...
+  011C - 01201000 00000000 - mov #0, r0 ; (- 0 n)
+  0124 - 04571000 00000008 - sub [fp+8], r0 ; (- 0 n)
+  012C - 1A100000 - push r0 ; (print-neg (- 0 n))
+  0130 - 18200000 00000154 - call #340 ; (print-neg (- 0 n))
+  0138 - 02201600 00000004 - add #4, sp ; (print-neg (- 0 n))
+  0140 - 01571000 00000008 - mov [fp+8], r0 ; (defun print-int (n) ...)
+  0148 - 01171600 - mov fp, sp ; (defun print-int (n) ...)
+  014C - 1B001700 - pop fp ; (defun print-int (n) ...)
+  0150 - 19000000 - ret ; (defun print-int (n) ...)
+  0154 - 1A170000 - push fp ; (defun print-neg (n) ...)
+  0158 - 01161700 - mov sp, fp ; (defun print-neg (n) ...)
+  015C - 04201600 00000000 - sub #0, sp ; (defun print-neg (n) ...)
+  0164 - 01571000 00000008 - mov [fp+8], r0 ; (if (<= n -10) (print-neg (/ n 10)))
+  016C - 0D201000 FFFFFFF6 - cmp #-10, r0 ; (if (<= n -10) (print-neg (/ n 10)))
+  0174 - 15200000 000001A8 - jg #424 ; (if (<= n -10) (print-neg (/ n 10)))
+  017C - 01571000 00000008 - mov [fp+8], r0 ; (/ n 10)
+  0184 - 08201000 0000000A - div #10, r0 ; (/ n 10)
+  018C - 1A100000 - push r0 ; (print-neg (/ n 10))
+  0190 - 18200000 00000154 - call #340 ; (print-neg (/ n 10))
+  0198 - 02201600 00000004 - add #4, sp ; (print-neg (/ n 10))
+  01A0 - 10200000 000001B0 - jmp #432 ; (if (<= n -10) (print-neg (/ n 10)))
+  01A8 - 01201000 00000000 - mov #0, r0 ; (if (<= n -10) (print-neg (/ n 10)))
+  01B0 - 01201000 00000030 - mov #48, r0 ; (- 48 (mod n 10))
+  01B8 - 1A100000 - push r0 ; (- 48 (mod n 10))
+  01BC - 01571000 00000008 - mov [fp+8], r0 ; (mod n 10)
+  01C4 - 09201000 0000000A - mod #10, r0 ; (mod n 10)
+  01CC - 01101100 - mov r0, r1 ; (- 48 (mod n 10))
+  01D0 - 1B001000 - pop r0 ; (- 48 (mod n 10))
+  01D4 - 04111000 - sub r1, r0 ; (- 48 (mod n 10))
+  01D8 - 1D100001 - out r0, 1 ; (print-char (- 48 (mod n 10)))
+  01DC - 01171600 - mov fp, sp ; (defun print-neg (n) ...)
+  01E0 - 1B001700 - pop fp ; (defun print-neg (n) ...)
+  01E4 - 19000000 - ret ; (defun print-neg (n) ...)
+  # data
+out_output: |2+
+  24
+out_summary: |2+
+  stop: halt
+  ticks: 2741
+  instructions: 135
+  cache read hits: 208
+  cache read misses: 33
+  memory writes: 26
+  stall ticks: 1554
+out_ticks_without_cache: 3590
+out_log: |2+
+  t=1      mPC=00 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | AR<-PC ; main
+  t=2      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 1/10 ; main
+  t=3      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 2/10 ; main
+  t=4      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 3/10 ; main
+  t=5      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 4/10 ; main
+  t=6      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 5/10 ; main
+  t=7      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 6/10 ; main
+  t=8      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 7/10 ; main
+  t=9      mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 8/10 ; main
+  t=10     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 9/10 ; main
+  t=11     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 0, tick 10/10 ; main
+  t=12     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 1/10 ; main
+  t=13     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 2/10 ; main
+  t=14     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 3/10 ; main
+  t=15     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 4/10 ; main
+  t=16     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 5/10 ; main
+  t=17     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 6/10 ; main
+  t=18     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 7/10 ; main
+  t=19     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 8/10 ; main
+  t=20     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 9/10 ; main
+  t=21     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 1, tick 10/10 ; main
+  t=22     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 1/10 ; main
+  t=23     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 2/10 ; main
+  t=24     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 3/10 ; main
+  t=25     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 4/10 ; main
+  t=26     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 5/10 ; main
+  t=27     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 6/10 ; main
+  t=28     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 7/10 ; main
+  t=29     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 8/10 ; main
+  t=30     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 9/10 ; main
+  t=31     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 2, tick 10/10 ; main
+  t=32     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 1/10 ; main
+  t=33     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 2/10 ; main
+  t=34     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 3/10 ; main
+  t=35     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 4/10 ; main
+  t=36     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 5/10 ; main
+  t=37     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 6/10 ; main
+  t=38     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 7/10 ; main
+  t=39     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 8/10 ; main
+  t=40     mPC=01 IR=00000000 PC=0000 AR=0000 DR=00000000 BR=00000000 R0=00000000 R1=00000000 SP=10000 FP=00000 CNT=0 ---- | 0000 mov sp, fp | DR<-mem[AR], PC<-PC+4 | MISS line 0: word 3, tick 9/10 ; main
+  ... skipped cycles: 2691 ...
+  t=2732   mPC=00 IR=01201000 PC=0040 AR=0040 DR=0000000A BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | AR<-PC ; (print-char 10)
+  t=2733   mPC=01 IR=01201000 PC=0044 AR=0040 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | DR<-mem[AR], PC<-PC+4 | HIT line 4 ; (print-char 10)
+  t=2734   mPC=02 IR=1D100001 PC=0044 AR=0040 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | IR<-DR ; (print-char 10)
+  t=2735   mPC=81 IR=1D100001 PC=0044 AR=0040 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | SPEC<-IR.spec1 ; (print-char 10)
+  t=2736   mPC=03 IR=1D100001 PC=0044 AR=0040 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | BR<-reg ; (print-char 10)
+  t=2737   mPC=82 IR=1D100001 PC=0044 AR=0040 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0040 out r0, 1 | port<-BR | OUT port 1 <- '\n' ; (print-char 10)
+  t=2738   mPC=00 IR=1D100001 PC=0044 AR=0044 DR=1D100001 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0044 halt | AR<-PC ; main
+  t=2739   mPC=01 IR=1D100001 PC=0048 AR=0044 DR=00000000 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0044 halt | DR<-mem[AR], PC<-PC+4 | HIT line 4 ; main
+  t=2740   mPC=02 IR=00000000 PC=0048 AR=0044 DR=00000000 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0044 halt | IR<-DR ; main
+  t=2741   mPC=62 IR=00000000 PC=0048 AR=0044 DR=00000000 BR=0000000A R0=0000000A R1=FFFFFFFC SP=10000 FP=10000 CNT=0 ---- | 0044 halt | halt ; main

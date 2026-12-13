@@ -1,0 +1,38 @@
+version: "2"
+linters:
+  default: all
+  disable:
+    # Style checks that conflict with the coursework.
+    - depguard # no dependencies besides the standard library
+    - funcorder # methods are grouped by processor block, not by visibility
+    - testpackage # tick tests inspect the internal state of the model
+    - err113 # error messages are not compared programmatically
+    - exhaustruct # zero microinstruction fields mean "signal not asserted"
+    - forbidigo # console applications print via fmt
+    - gochecknoglobals # opcode tables are immutable "ROMs"
+    - mnd # instruction format bit fields read better as plain numbers
+    - gosec # int32/uint32 conversions model the machine word
+    - varnamelen # a, b, r are the conventional names of ALU inputs and registers
+    - nlreturn
+    - wsl
+    - wsl_v5
+    - noinlineerr
+    - gosmopolitan # comments and messages are in English
+    - lll
+    - paralleltest # no parallelism, as required by the instructor
+    - tparallel
+    - ireturn
+    - wrapcheck
+    # Function size: decoders and the code generator are large switches over opcodes.
+    - cyclop
+    - gocognit
+    - gocyclo
+    - funlen
+    - nestif
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: true # default handles the remaining opcodes
+formatters:
+  enable:
+    - gofmt
+    - goimports
