@@ -1,17 +1,17 @@
-# Лабораторная работа №4. Эксперимент
+# Lab Assignment No. 4. Experiment
 
-- Паночко Антон Васильевич, P3211
-- Вариант:
+- Panochko Anton Vasilyevich, P3211
+- Variant:
 
 ```text
 lisp | cisc | neum | mc | stream | port | pstr | cache | alg3
 ```
 
-Реализация на Go (согласовано с преподавателем), только стандартная библиотека, без многопоточности. Комментарии в коде — на английском.
+Implemented in Go (agreed with the instructor), standard library only, no multithreading. Code comments are in English.
 
-## Форма Бэкуса — Наура
+## Backus-Naur Form
 
-Синтаксис входного языка (расширенная форма Бэкуса — Наура); семантика и примитивы — в разделе [«Язык»](#язык).
+Syntax of the input language (extended Backus-Naur form); semantics and primitives are in the [Language](#language) section.
 
 ```ebnf
 program  ::= { form }
@@ -25,7 +25,7 @@ list     ::= "(" "setq" symbol expr ")"
            | "(" "let" "(" { "(" symbol expr ")" } ")" { expr } ")"
            | "(" "array" number ")"
            | "(" operator { expr } ")"
-           | "(" symbol { expr } ")"          ; вызов функции
+           | "(" symbol { expr } ")"          ; function call
 operator ::= "+" | "-" | "*" | "/" | "mod" | "mulh" | "shr"
            | "logand" | "logior" | "logxor"
            | "=" | "/=" | "<" | "<=" | ">" | ">=" | "and" | "or" | "not"
@@ -39,286 +39,286 @@ digit    ::= "0" | ... | "9"
 hexdigit ::= digit | "a" | ... | "f" | "A" | ... | "F"
 ```
 
-## Содержание
+## Contents
 
-1. [Форма Бэкуса — Наура](#форма-бэкуса--наура)
-2. [Быстрый старт](#быстрый-старт)
-3. [Как всё устроено](#как-всё-устроено)
-4. [Язык](#язык)
-5. [Организация памяти](#организация-памяти)
-6. [Система команд](#система-команд)
-7. [Транслятор](#транслятор)
-8. [Модель процессора и схемы](#модель-процессора)
-9. [Микрокод](#микрокод)
-10. [Тестирование](#тестирование)
-11. [Слабые места и как они обрабатываются](#слабые-места-и-как-они-обрабатываются)
+1. [Backus-Naur Form](#backus-naur-form)
+2. [Quick start](#quick-start)
+3. [How it all works](#how-it-all-works)
+4. [Language](#language)
+5. [Memory organization](#memory-organization)
+6. [Instruction set](#instruction-set)
+7. [Translator](#translator)
+8. [Processor model and diagrams](#processor-model)
+9. [Microcode](#microcode)
+10. [Testing](#testing)
+11. [Weak spots and how they are handled](#weak-spots-and-how-they-are-handled)
 
-## Быстрый старт
+## Quick start
 
 ```sh
-go build ./...                                     # сборка
-go test -v -run '^TestGolden$' .                   # golden-тесты, по одной строке на тест
-go test ./...                                      # все тесты
-go run ./cmd/translator examples/factorial.lisp /tmp/f.bin     # Lisp -> бинарник + листинг /tmp/f.bin.lst
-go run ./cmd/machine /tmp/f.bin                    # запуск модели; вывод программы в stdout, итоги в stderr
-go run ./cmd/machine -log run.log -head 50 -tail 20 /tmp/f.bin # журнал тактов
-go run ./cmd/machine -no-cache /tmp/f.bin          # то же без кэша (для сравнения)
-go run ./cmd/machine -microcode                    # распечатать память микропрограмм
+go build ./...                                     # build
+go test -v -run '^TestGolden$' .                   # golden tests, one line per test
+go test ./...                                      # all tests
+go run ./cmd/translator examples/factorial.lisp /tmp/f.bin     # Lisp -> binary + listing /tmp/f.bin.lst
+go run ./cmd/machine /tmp/f.bin                    # run the model; program output to stdout, summary to stderr
+go run ./cmd/machine -log run.log -head 50 -tail 20 /tmp/f.bin # tick log
+go run ./cmd/machine -no-cache /tmp/f.bin          # same without the cache (for comparison)
+go run ./cmd/machine -microcode                    # print the microprogram memory
 ```
 
-Если программа читает ввод: `go run ./cmd/machine prog.bin input.txt`.
+If the program reads input: `go run ./cmd/machine prog.bin input.txt`.
 
-### Свои программы локально
+### Running your own programs locally
 
-Любой `.lisp`-файл транслируется и запускается так (вывод программы — в терминал, ассемблер — в файл `.lst`):
+Any `.lisp` file is translated and run like this (program output goes to the terminal, assembly to the `.lst` file):
 
 ```sh
 go run ./cmd/translator examples/prime.lisp /tmp/p.bin && go run ./cmd/machine /tmp/p.bin
-cat /tmp/p.bin.lst                       # сгенерированный ассемблер: адрес, машинные слова, мнемоника, исходное выражение
-go run ./cmd/machine -log /tmp/p.log -head 40 /tmp/p.bin   # журнал тактов (микрокоманды, регистры, кэш)
+cat /tmp/p.bin.lst                       # generated assembly: address, machine words, mnemonic, source expression
+go run ./cmd/machine -log /tmp/p.log -head 40 /tmp/p.bin   # tick log (microinstructions, registers, cache)
 ```
 
-Примеры для экспериментов: [square](examples/square.lisp) (квадрат), [prime](examples/prime.lisp) (простое ли число), [gcd](examples/gcd.lisp) (НОД, рекурсия), [sum](examples/sum.lisp) (сумма 1..100 циклом), [factorial](examples/factorial.lisp), [echo_sq](examples/echo_sq.lisp) (читает число из `echo_sq.txt` и печатает квадрат: `go run ./cmd/machine /tmp/e.bin examples/echo_sq.txt`).
+Examples to experiment with: [square](examples/square.lisp) (square), [prime](examples/prime.lisp) (is the number prime), [gcd](examples/gcd.lisp) (GCD, recursion), [sum](examples/sum.lisp) (sum of 1..100 in a loop), [factorial](examples/factorial.lisp), [echo_sq](examples/echo_sq.lisp) (reads a number from `echo_sq.txt` and prints its square: `go run ./cmd/machine /tmp/e.bin examples/echo_sq.txt`).
 
-## Как всё устроено
+## How it all works
 
 ```text
- examples/x.lisp --translator--> x.bin (память: код + данные) + x.bin.lst (листинг)
+ examples/x.lisp --translator--> x.bin (memory: code + data) + x.bin.lst (listing)
                                      |
- input.txt ------------------------> machine (Tick() за тактом) --> stdout (порт 1), журнал, итоги
+ input.txt ------------------------> machine (Tick() tick by tick) --> stdout (port 1), log, summary
 ```
 
-| Каталог / файл | Что делает |
+| Directory / file | What it does |
 |---|---|
-| [cmd/translator](cmd/translator/main.go) | CLI транслятора: `translator <source.lisp> <target.bin>` |
-| [cmd/machine](cmd/machine/main.go) | CLI модели: `machine [флаги] <code.bin> [input.txt]` |
-| [internal/isa](internal/isa/isa.go) | описание ISA: опкоды, режимы адресации, регистры, кодирование и декодирование инструкций |
-| [internal/translator/parser.go](internal/translator/parser.go) | текст в S-выражения |
-| [internal/translator/translator.go](internal/translator/translator.go) | сбор функций и переменных, вставка нужных функций из `prelude.lisp`, компоновка |
-| [internal/translator/codegen.go](internal/translator/codegen.go) | обход дерева, генерация инструкций (`genExpr`, `genCall`, `genIf`, `genWhile` и т. д.) |
-| [internal/translator/prelude.lisp](internal/translator/prelude.lisp) | стандартная библиотека на самом языке: `print-str`, `read-line`, `read-int`, `print-int`, `print-hex` |
-| [internal/machine/machine.go](internal/machine/machine.go) | `DataPath` и `Control Unit`: `Tick()`, `latch()`, `sequence()`, `alu()` |
-| [internal/machine/microcode.go](internal/machine/microcode.go) | память микропрограмм (`buildROM`) и таблицы диспетчеризации |
-| [internal/machine/cache.go](internal/machine/cache.go) | кэш и память: `read()`, `write()` с побитовым разбором адреса |
-| [internal/machine/run.go](internal/machine/run.go), [trace.go](internal/machine/trace.go) | цикл моделирования и журнал тактов |
-| [golden/](golden) | эталоны: по одному YAML на тест |
-| [golden_test.go](golden_test.go), [yaml_test.go](yaml_test.go) | запуск golden-тестов (и `-update`) и мини-парсер YAML |
-| [docs/](docs) | схемы (`datapath.svg`, `control_unit.svg`, `cache.svg`), микрокод, описание языка |
+| [cmd/translator](cmd/translator/main.go) | translator CLI: `translator <source.lisp> <target.bin>` |
+| [cmd/machine](cmd/machine/main.go) | model CLI: `machine [flags] <code.bin> [input.txt]` |
+| [internal/isa](internal/isa/isa.go) | ISA description: opcodes, addressing modes, registers, instruction encoding and decoding |
+| [internal/translator/parser.go](internal/translator/parser.go) | text to S-expressions |
+| [internal/translator/translator.go](internal/translator/translator.go) | collecting functions and variables, inserting the needed functions from `prelude.lisp`, linking |
+| [internal/translator/codegen.go](internal/translator/codegen.go) | tree walk, instruction generation (`genExpr`, `genCall`, `genIf`, `genWhile`, etc.) |
+| [internal/translator/prelude.lisp](internal/translator/prelude.lisp) | standard library written in the language itself: `print-str`, `read-line`, `read-int`, `print-int`, `print-hex` |
+| [internal/machine/machine.go](internal/machine/machine.go) | `DataPath` and `Control Unit`: `Tick()`, `latch()`, `sequence()`, `alu()` |
+| [internal/machine/microcode.go](internal/machine/microcode.go) | microprogram memory (`buildROM`) and dispatch tables |
+| [internal/machine/cache.go](internal/machine/cache.go) | cache and memory: `read()`, `write()` with bitwise address decoding |
+| [internal/machine/run.go](internal/machine/run.go), [trace.go](internal/machine/trace.go) | simulation loop and tick log |
+| [golden/](golden) | reference outputs: one YAML per test |
+| [golden_test.go](golden_test.go), [yaml_test.go](yaml_test.go) | golden test runner (and `-update`) and a mini YAML parser |
+| [docs/](docs) | diagrams (`datapath.svg`, `control_unit.svg`, `cache.svg`), microcode, language description |
 
-Три схемы связаны между собой так: **Control Unit** читает микрокоманду и выдаёт сигналы в **DataPath** и в **контроллер кэша**; DataPath отдаёт в Control Unit `IR`, `DR[31:24]` и флаги `NZVC`; кэш отдаёт `ready` (тактовый разрешающий сигнал для `mPC` и всех регистров) и прочитанное слово. Никаких сигналов, возникающих «из ниоткуда», на схемах нет: каждая стрелка подписана и описана в таблице сигналов ниже.
+The three diagrams are connected as follows: the **Control Unit** reads a microinstruction and issues signals to the **DataPath** and the **cache controller**; the DataPath gives the Control Unit `IR`, `DR[31:24]` and the `NZVC` flags; the cache gives `ready` (the clock enable for `mPC` and all registers) and the word that was read. There are no signals that appear "out of nowhere" in the diagrams: every arrow is labeled and described in the signal table below.
 
-## Язык
+## Language
 
-Грамматика приведена в начале документа. Lisp-подобный язык: всё — выражение, типов нет (одно 32-битное слово), рекурсия и функции верхнего уровня поддерживаются, строки — `pstr`. Те же сведения лежат в [docs/language.md](docs/language.md).
+The grammar is given at the beginning of the document. A Lisp-like language: everything is an expression, there are no types (a single 32-bit word), recursion and top-level functions are supported, strings are `pstr`. The same information is in [docs/language.md](docs/language.md).
 
-### Семантика
+### Semantics
 
-- **Стратегия вычислений:** строгая (call-by-value), аргументы вычисляются слева направо. `if`, `and`, `or` вычисляют только нужные ветви.
-- **Всё является выражением** и имеет значение:
-  - `setq` и `store` возвращают присвоенное значение;
-  - `if` без третьего аргумента в ложной ветви даёт 0;
-  - `progn`, `let` и функция возвращают значение последнего выражения;
-  - `while` возвращает значение тела на последней итерации или 0;
-  - `and` возвращает 0 или значение последнего аргумента, `or` — первое ненулевое значение или 0;
-  - сравнения и `not` возвращают 1 или 0.
-- **Области видимости:** лексические. Локальные — параметры функции и имена из `let` (связывает последовательно, как `let*`). Любое другое имя, которому есть `setq`, — глобальная переменная с начальным значением 0.
-- **Типизация:** отсутствует, всё есть 32-битное слово. Число, символ и адрес не различаются, границы массивов не проверяются.
-- **Литералы:** целые (десятичные и `0x`), символьные (`#\a`), строковые (значение — адрес `pstr`).
-- **Функции:** только на верхнем уровне, рекурсия поддерживается, функции не являются значениями.
-- `(+ a b c …)` и `(* a b c …)` принимают до 255 аргументов.
+- **Evaluation strategy:** strict (call-by-value), arguments are evaluated left to right. `if`, `and`, `or` evaluate only the branches they need.
+- **Everything is an expression** and has a value:
+  - `setq` and `store` return the assigned value;
+  - `if` without a third argument gives 0 in the false branch;
+  - `progn`, `let` and a function return the value of the last expression;
+  - `while` returns the value of the body on the last iteration, or 0;
+  - `and` returns 0 or the value of the last argument, `or` returns the first nonzero value or 0;
+  - comparisons and `not` return 1 or 0.
+- **Scoping:** lexical. Locals are function parameters and names bound by `let` (which binds sequentially, like `let*`). Any other name that has a `setq` is a global variable with initial value 0.
+- **Typing:** none, everything is a 32-bit word. Numbers, characters and addresses are not distinguished, and array bounds are not checked.
+- **Literals:** integers (decimal and `0x`), characters (`#\a`), strings (the value is the address of a `pstr`).
+- **Functions:** top level only, recursion is supported, functions are not values.
+- `(+ a b c …)` and `(* a b c …)` accept up to 255 arguments.
 
-Библиотека на самом языке ([prelude.lisp](internal/translator/prelude.lisp)): `print-str`, `read-line`, `read-int`, `print-int`, `print-hex`. В бинарный файл попадают только вызванные функции.
+Library written in the language itself ([prelude.lisp](internal/translator/prelude.lisp)): `print-str`, `read-line`, `read-int`, `print-int`, `print-hex`. Only the functions that are called end up in the binary.
 
-`read-int` поглощает разделитель после числа, поэтому за последним числом во вводе нужен перевод строки.
+`read-int` consumes the delimiter after the number, so the last number in the input must be followed by a newline.
 
-## Организация памяти
+## Memory organization
 
 ```text
-       Регистры                      Память (64 КиБ, общая, фон Нейман)
+       Registers                      Memory (64 KiB, shared, von Neumann)
 +----------------------+        +----------------------------------+
-| R0     результат     |        | 0000 : код main, затем halt      |
-| R1     второй операнд|        |      : код функций               |
-| R2-R5  свободны      |        |      : глобальные переменные     |
-| SP     вершина стека |        |      : строки pstr и массивы     |
-| FP     кадр функции  |        |              ...                 |
-+----------------------+        |      : стек (растёт вниз)        |
+| R0     result        |        | 0000 : main code, then halt      |
+| R1     second operand|        |      : function code             |
+| R2-R5  free          |        |      : global variables          |
+| SP     stack top     |        |      : pstr strings and arrays   |
+| FP     function frame|        |              ...                 |
++----------------------+        |      : stack (grows down)        |
                                 | FFFF :                           |
                                 +----------------------------------+
 ```
 
-| Объект | Где находится и как используется |
+| Object | Where it lives and how it is used |
 |---|---|
-| Числовой и символьный литерал | прямо в инструкции (непосредственная адресация), отдельной ячейки нет |
-| Строковый литерал | секция данных, `pstr`: длина, затем по символу в слове; в инструкции — адрес |
-| Массив `(array N)` | секция данных, `N` нулевых слов; каждое вхождение в тексте — отдельный массив |
-| Константы | отдельной конструкции нет, используются литералы |
-| Глобальная переменная | статическая память, абсолютная адресация `[addr]` |
-| Параметр | стек, `[fp+8+4*(n-1-i)]` |
-| Локальная переменная `let` | стек, `[fp-4*k]`; место резервируется в прологе |
-| Временные значения | `R0`, `R1`; при вложенных выражениях сохраняются на стек |
-| Процедуры | после `main`; вызов `call`/`ret`, результат в `R0` |
-| Прерывания | нет (вариант `stream`) |
+| Numeric and character literal | directly in the instruction (immediate addressing), no separate cell |
+| String literal | data section, `pstr`: length, then one character per word; the instruction holds the address |
+| Array `(array N)` | data section, `N` zero words; each occurrence in the source is a separate array |
+| Constants | no separate construct, literals are used |
+| Global variable | static memory, absolute addressing `[addr]` |
+| Parameter | stack, `[fp+8+4*(n-1-i)]` |
+| Local variable (`let`) | stack, `[fp-4*k]`; space is reserved in the prologue |
+| Temporary values | `R0`, `R1`; saved on the stack in nested expressions |
+| Procedures | placed after `main`; called with `call`/`ret`, result in `R0` |
+| Interrupts | none (variant `stream`) |
 
-Переменные на регистры не отображаются: регистры нужны только для вычисления выражений, поэтому нехватки регистров не бывает.
+Variables are not mapped to registers: registers are used only to evaluate expressions, so running out of registers cannot happen.
 
-Кадр функции (аргументы кладутся слева направо, снимает их вызывающая сторона):
+Function frame (arguments are pushed left to right and removed by the caller):
 
 ```text
-[fp+8+4*(n-1)]  аргумент 0
-[fp+8]          аргумент n-1
-[fp+4]          адрес возврата
-[fp+0]          старый FP
-[fp-4] ...      локальные переменные
-ниже            временные значения
+[fp+8+4*(n-1)]  argument 0
+[fp+8]          argument n-1
+[fp+4]          return address
+[fp+0]          saved FP
+[fp-4] ...      local variables
+below           temporary values
 ```
 
-### Отображение выражений
+### Expression mapping
 
-CISC-команды берут «простые» операнды (литерал, переменную) прямо из инструкции или памяти:
+CISC instructions take "simple" operands (a literal or a variable) directly from the instruction or memory:
 
-| Исходный код | Машинный код |
+| Source code | Machine code |
 |---|---|
 | `(+ x 5)` | `mov [x], r0` · `add #5, r0` |
-| `(+ a (f))` | вычислить `a` в `r0` · `push r0` · вычислить `(f)` · `mov r0, r1` · `pop r0` · `add r1, r0` |
-| `(setq x (+ x y))` | `add y, x` (приёмник в памяти) · `mov x, r0` |
+| `(+ a (f))` | evaluate `a` into `r0` · `push r0` · evaluate `(f)` · `mov r0, r1` · `pop r0` · `add r1, r0` |
+| `(setq x (+ x y))` | `add y, x` (memory destination) · `mov x, r0` |
 | `(+ a b c)` | `addn r0, 3, a, b, c` |
-| `(+ (f) (g) (h))` | три `push`, затем `addn r0, 3, [sp+8], [sp+4], [sp+0]` |
+| `(+ (f) (g) (h))` | three `push`es, then `addn r0, 3, [sp+8], [sp+4], [sp+0]` |
 | `(add64 d s)` | `add [r1], [r0]` · `adc [r1+4], [r0+4]` |
 
-## Система команд
+## Instruction set
 
-Архитектура CISC: инструкции переменной длины, арифметика напрямую с памятью, микрокодовый Control Unit.
+CISC architecture: variable-length instructions, arithmetic directly on memory, microcoded Control Unit.
 
-### Машинное слово и память
+### Machine word and memory
 
-- Слово 32 бита, адресация байтовая, порядок байт little-endian, обращения выровнены по 4 байта.
-- Фон Нейман: общая однопортовая память 64 КиБ для кода и данных.
-- Размещение: код с адреса `0`, за ним статические данные, стек растёт вниз от конца памяти.
-- Строки `pstr`: слово длины, затем по одному символу в слове.
+- 32-bit word, byte addressing, little-endian byte order, accesses aligned to 4 bytes.
+- Von Neumann: a shared single-port 64 KiB memory for code and data.
+- Layout: code from address `0`, followed by static data; the stack grows down from the end of memory.
+- `pstr` strings: a length word, then one character per word.
 
-### Регистры
+### Registers
 
-| Регистр | Код | Назначение |
+| Register | Code | Purpose |
 |---|---|---|
-| `R0`–`R5` | 0–5 | общего назначения |
-| `SP` | 6 | указатель стека |
-| `FP` | 7 | указатель кадра |
-| `PC` | – | счётчик команд |
-| `IR` | – | заголовок текущей инструкции |
-| `AR` | – | адрес обращения к памяти |
-| `DR` | – | данные памяти |
-| `BR` | – | буфер операнда-источника |
-| `SPEC` | – | описатель разбираемого операнда (8 бит) |
-| `CNT` | – | счётчик операндов `addn`/`muln` |
-| `NZVC` | – | флаги |
+| `R0`–`R5` | 0–5 | general purpose |
+| `SP` | 6 | stack pointer |
+| `FP` | 7 | frame pointer |
+| `PC` | – | program counter |
+| `IR` | – | header of the current instruction |
+| `AR` | – | memory access address |
+| `DR` | – | memory data |
+| `BR` | – | source operand buffer |
+| `SPEC` | – | descriptor of the operand being decoded (8 bits) |
+| `CNT` | – | `addn`/`muln` operand counter |
+| `NZVC` | – | flags |
 
-### Формат инструкции
+### Instruction format
 
 ```
  31      24 23      16 15       8 7        0
 +----------+----------+----------+----------+
-|  opcode  |  spec1   |  spec2   |  spec3   |   + 0..N слов расширения
++----------+----------+----------+----------+   + 0..N extension words
 +----------+----------+----------+----------+
-spec = режим (4 бита) | регистр (4 бита)
+spec = mode (4 bits) | register (4 bits)
 ```
 
-- `spec1` — источник, `spec2` — приёмник, `spec3` — номер порта (информационное поле, модель его не использует).
-- Слова расширения идут в порядке операндов: сначала источника, потом приёмника.
+- `spec1` is the source, `spec2` is the destination, `spec3` is the port number (informational field, not used by the model).
+- Extension words follow in operand order: the source first, then the destination.
 
-| Код | Режим | Запись | Слово расширения |
+| Code | Mode | Syntax | Extension word |
 |---|---|---|---|
-| 0 | нет операнда | | нет |
-| 1 | регистр | `r1` | нет |
-| 2 | непосредственный | `#5` | значение |
-| 3 | абсолютный | `[100]` | адрес |
-| 4 | косвенный | `[r1]` | нет |
-| 5 | база + смещение | `[fp-4]` | смещение со знаком |
+| 0 | no operand | | none |
+| 1 | register | `r1` | none |
+| 2 | immediate | `#5` | value |
+| 3 | absolute | `[100]` | address |
+| 4 | indirect | `[r1]` | none |
+| 5 | base + offset | `[fp-4]` | signed offset |
 
-### Инструкции
+### Instructions
 
-| Opcode | Мнемоника | Действие |
+| Opcode | Mnemonic | Action |
 |---|---|---|
-| `00` | `halt` | остановка |
+| `00` | `halt` | stop |
 | `01` | `mov src, dst` | `dst ← src` |
 | `02` | `add src, dst` | `dst ← dst + src` |
 | `03` | `adc src, dst` | `dst ← dst + src + C` |
 | `04` | `sub src, dst` | `dst ← dst - src` |
-| `05` | `sbc src, dst` | `dst ← dst - src - C` (`C` — заём) |
-| `06` | `mul src, dst` | младшие 32 бита произведения |
-| `07` | `mulh src, dst` | старшие 32 бита беззнакового произведения |
-| `08` | `div src, dst` | `dst ← dst / src` (со знаком) |
-| `09` | `mod src, dst` | остаток `dst / src` |
-| `0A` | `and src, dst` | побитовое И |
-| `0B` | `or src, dst` | побитовое ИЛИ |
-| `0C` | `xor src, dst` | исключающее ИЛИ |
-| `0D` | `cmp src, dst` | флаги по `dst - src` |
+| `05` | `sbc src, dst` | `dst ← dst - src - C` (`C` is borrow) |
+| `06` | `mul src, dst` | low 32 bits of the product |
+| `07` | `mulh src, dst` | high 32 bits of the unsigned product |
+| `08` | `div src, dst` | `dst ← dst / src` (signed) |
+| `09` | `mod src, dst` | remainder of `dst / src` |
+| `0A` | `and src, dst` | bitwise AND |
+| `0B` | `or src, dst` | bitwise OR |
+| `0C` | `xor src, dst` | exclusive OR |
+| `0D` | `cmp src, dst` | flags from `dst - src` |
 | `0E` | `addn rd, N, a1…aN` | `rd ← a1 + … + aN` |
 | `0F` | `muln rd, N, a1…aN` | `rd ← a1 · … · aN` |
 | `10` | `jmp src` | `PC ← src` |
-| `11` | `jz src` | переход при `Z` |
-| `12` | `jnz src` | переход при `!Z` |
-| `13` | `jl src` | переход при `N ≠ V` |
-| `14` | `jle src` | переход при `Z` или `N ≠ V` |
-| `15` | `jg src` | переход при `!Z` и `N = V` |
-| `16` | `jge src` | переход при `N = V` |
-| `17` | `jc src` | переход при `C` |
+| `11` | `jz src` | jump if `Z` |
+| `12` | `jnz src` | jump if `!Z` |
+| `13` | `jl src` | jump if `N ≠ V` |
+| `14` | `jle src` | jump if `Z` or `N ≠ V` |
+| `15` | `jg src` | jump if `!Z` and `N = V` |
+| `16` | `jge src` | jump if `N = V` |
+| `17` | `jc src` | jump if `C` |
 | `18` | `call src` | `push PC; PC ← src` |
 | `19` | `ret` | `pop PC` |
 | `1A` | `push src` | `SP ← SP - 4; [SP] ← src` |
 | `1B` | `pop dst` | `dst ← [SP]; SP ← SP + 4` |
 | `1C` | `in port, dst` | `dst ← port` |
 | `1D` | `out src, port` | `port ← src` |
-| `1E` | `shr src, dst` | логический сдвиг `dst` вправо на `src` |
+| `1E` | `shr src, dst` | logical right shift of `dst` by `src` |
 
-Арифметика ставит все флаги `NZVC`, логические операции, умножение и деление сбрасывают `V` и `C`; `mov` и переходы флаги не меняют. Приёмник не может быть непосредственным. Порты: `0` — ввод, `1` — вывод. При чтении из пустого ввода моделирование останавливается.
+Arithmetic sets all `NZVC` flags; logical operations, multiplication and division clear `V` and `C`; `mov` and jumps leave the flags unchanged. The destination cannot be immediate. Ports: `0` is input, `1` is output. Reading from empty input stops the simulation.
 
-### Кодирование `addn` и `muln`
+### Encoding of `addn` and `muln`
 
-В заголовке: `spec1` — регистр-приёмник, `spec2` — число операндов `N` (1–255). Далее для каждого операнда идёт слово-описатель (`spec` в старшем байте) и, если нужно по режиму, слово расширения. Регистр-приёмник не может участвовать в операндах (проверяет транслятор).
+In the header, `spec1` is the destination register and `spec2` is the operand count `N` (1–255). Then each operand has a descriptor word (`spec` in the high byte) and, if its mode requires it, an extension word. The destination register cannot be one of the operands (checked by the translator).
 
-### Примеры кодирования
+### Encoding examples
 
-| Инструкция | Машинные слова |
+| Instruction | Machine words |
 |---|---|
 | `add r1, r2` | `02111200` |
 | `add [fp-4], r1` | `02571100 FFFFFFFC` |
 | `addn r0, 3, r1, #5, [fp-4]` | `0E100300 11000000 20000000 00000005 57000000 FFFFFFFC` |
 
-### Такты
+### Cycles
 
-Одна микроинструкция занимает один такт, пока не ждёт память. В таблицах ниже каждое обращение к памяти посчитано за 1 такт: каждый промах чтения добавляет ещё 40 тактов, каждая запись — ещё 9. Числа проверяются тестом `internal/machine/machine_test.go`.
+One microinstruction takes one cycle unless it waits for memory. In the tables below each memory access is counted as 1 cycle: every read miss adds another 40 cycles, every write another 9. The numbers are checked by the test `internal/machine/machine_test.go`.
 
-**Выборка заголовка:** 3 такта (`AR←PC`; `DR←mem[AR], PC←PC+4`; `IR←DR`).
+**Header fetch:** 3 cycles (`AR←PC`; `DR←mem[AR], PC←PC+4`; `IR←DR`).
 
-**Разбор операнда:** 1 такт на загрузку `SPEC`, затем:
+**Operand decoding:** 1 cycle to load `SPEC`, then:
 
-| Режим | Значение источника в `BR` | Адрес приёмника в `AR` |
+| Mode | Source value in `BR` | Destination address in `AR` |
 |---|---|---|
-| регистр | 1 | 0 |
-| непосредственный | 3 | – |
-| абсолютный | 5 | 3 |
-| косвенный | 3 | 1 |
-| база + смещение | 5 | 3 |
+| register | 1 | 0 |
+| immediate | 3 | – |
+| absolute | 5 | 3 |
+| indirect | 3 | 1 |
+| base + offset | 5 | 3 |
 
-**Исполнение:**
+**Execution:**
 
-| Инструкции | Такты после разбора операндов |
+| Instructions | Cycles after operand decoding |
 |---|---|
-| АЛУ-операции | приёмник регистр: 1; память: 3 |
-| `mov` | регистр: 1; память: 2 |
-| `cmp` | регистр: 1; память: 2 |
-| переходы | 1 (не зависит от того, выполнен ли переход) |
+| ALU operations | register destination: 1; memory: 3 |
+| `mov` | register: 1; memory: 2 |
+| `cmp` | register: 1; memory: 2 |
+| jumps | 1 (independent of whether the jump is taken) |
 | `call` | 5 |
 | `ret` | 4 |
 | `push` | 4 |
-| `pop` | 4 до разбора приёмника, затем как `mov` |
-| `in` | 1 до разбора приёмника, затем как `mov` |
+| `pop` | 4 before decoding the destination, then as `mov` |
+| `in` | 1 before decoding the destination, then as `mov` |
 | `out` | 1 |
 | `halt` | 1 |
 
-**`addn` / `muln`:** `3 + 2 + Σ(5 + t_src)`, где `t_src` — число из столбца источника.
+**`addn` / `muln`:** `3 + 2 + Σ(5 + t_src)`, where `t_src` is the number from the source column.
 
-| Пример | Расчёт | Такты |
+| Example | Calculation | Cycles |
 |---|---|---|
 | `add r1, r2` | 3 + (1+1) + (1+0) + 1 | 7 |
 | `add [fp-4], r1` | 3 + (1+5) + (1+0) + 1 | 11 |
@@ -326,137 +326,137 @@ spec = режим (4 бита) | регистр (4 бита)
 | `jmp #label` | 3 + (1+3) + 1 | 8 |
 | `addn r0, 3, r1, #5, [fp-4]` | 3 + 2 + 6 + 8 + 10 | 29 |
 
-### Кэш
+### Cache
 
-- Общий для команд и данных, прямого отображения, 64 строки по 4 слова (1 КиБ).
-- Адрес: `tag [15:10] \| index [9:4] \| word [3:2] \| 00`.
-- Попадание при чтении: 1 такт.
-- Промах при чтении: 40 тактов на загрузку строки (10 на слово), затем 1 такт чтения.
-- Запись: write-through без аллокации, всегда 10 тактов. При попадании обновляется и строка кэша.
+- Shared by instructions and data, direct-mapped, 64 lines of 4 words (1 KiB).
+- Address: `tag [15:10] \| index [9:4] \| word [3:2] \| 00`.
+- Read hit: 1 cycle.
+- Read miss: 40 cycles to load the line (10 per word), then 1 cycle for the read.
+- Write: write-through with no allocation, always 10 cycles. On a hit the cache line is updated too.
 
-### Почему кэш 64 строки
+### Why the cache has 64 lines
 
-Первоначально было 16 строк (256 байт). Код крупных программ занимает 1–2,5 КиБ и вместе со стеком вытеснял сам себя: `sort`, `power_many`, `glob_match` и `linear_filter` работали **медленнее**, чем без кэша (например, `sort`: 101 527 тактов против 92 262). Промах стоит 41 такт против 10 без кэша, поэтому кэш выгоден только при доле промахов меньше 22,5 % (`1 + 40·m < 10`). С 64 строками выигрывают все программы.
+Originally there were 16 lines (256 bytes). The code of larger programs takes 1–2.5 KiB and, together with the stack, evicted itself: `sort`, `power_many`, `glob_match` and `linear_filter` ran **slower** than without the cache (for example, `sort`: 101,527 cycles vs 92,262). A miss costs 41 cycles vs 10 without the cache, so the cache pays off only when the miss rate is below 22.5% (`1 + 40·m < 10`). With 64 lines every program benefits.
 
-## Транслятор
+## Translator
 
 ```sh
 go run ./cmd/translator <source.lisp> <target.bin>
 ```
 
-Создаёт бинарный образ памяти `target.bin` (слова little-endian: код, затем данные) и листинг `target.bin.lst` строками `<address> - <HEXCODE> - <mnemonic> ; <исходное выражение>`.
+Produces the binary memory image `target.bin` (little-endian words: code, then data) and the listing `target.bin.lst` with lines `<address> - <HEXCODE> - <mnemonic> ; <source expression>`.
 
-Этапы:
+Stages:
 
-1. [parser.go](internal/translator/parser.go): текст в дерево S-выражений.
-2. [translator.go](internal/translator/translator.go): сбор функций и глобальных переменных.
-3. [codegen.go](internal/translator/codegen.go): обход дерева, инструкции с метками вместо адресов. Начинается с `main`, вызванные функции добавляются в очередь.
-4. Компоновка: адреса меток, раскладка данных после кода, кодирование. Длина инструкции не зависит от значения адреса, поэтому хватает двух проходов.
+1. [parser.go](internal/translator/parser.go): text to an S-expression tree.
+2. [translator.go](internal/translator/translator.go): collecting functions and global variables.
+3. [codegen.go](internal/translator/codegen.go): tree walk, instructions with labels instead of addresses. Starts from `main`; called functions are added to a queue.
+4. Linking: label addresses, data layout after the code, encoding. Instruction length does not depend on the address value, so two passes are enough.
 
 
-## Модель процессора
+## Processor model
 
 ```sh
-go run ./cmd/machine [флаги] <code.bin> [input.txt]
+go run ./cmd/machine [flags] <code.bin> [input.txt]
 ```
 
-| Флаг | Назначение |
+| Flag | Purpose |
 |---|---|
-| `-log file` | журнал тактов |
-| `-head N`, `-tail N` | сохранить только первые и последние `N` тактов |
-| `-limit N` | лимит тактов |
-| `-no-cache` | отключить кэш для сравнения |
-| `-microcode` | напечатать память микропрограмм |
+| `-log file` | tick log |
+| `-head N`, `-tail N` | keep only the first and last `N` ticks |
+| `-limit N` | tick limit |
+| `-no-cache` | disable the cache for comparison |
+| `-microcode` | print the microprogram memory |
 
-Вывод программы идёт в stdout, итоги (такты, статистика кэша) — в stderr. Если рядом с `code.bin` есть `code.bin.lst`, в журнале появляются исходные выражения. Моделирование останавливается по `halt` или при чтении из пустого ввода. `Machine.Tick()` выполняет ровно один такт.
+Program output goes to stdout; the summary (cycles, cache statistics) goes to stderr. If `code.bin.lst` exists next to `code.bin`, the log shows source expressions. The simulation stops at `halt` or when reading from empty input. `Machine.Tick()` executes exactly one cycle.
 
-### Обозначения на схемах
+### Notation in the diagrams
 
-Чёрные сплошные линии — данные и адреса, красные пунктирные — управляющие сигналы. Точка — разветвление провода, дуга — пересечение без соединения. Прямоугольник — регистр, память или блок, трапеция — мультиплексор, АЛУ — два входа и один выход, «and», «or», «=» — логические элементы. Стрелка с именем (`alu`, `dr`, `ar`, `read data`, `nzvc`, `ir.opcode`, `spec.reg`, `ready`, ...) уходит из одного блока и приходит в блок на другой схеме под тем же именем. Красные сигналы без нарисованного провода (`wr_ir`, `sel_spec`, `wr_spec`, `wr_cnt`, `dec_cnt` и сигналы шины «control signals to datapath and cache») — это биты полей микрокоманды. Полный учёт каждого сигнала (источник, получатель, размер) — в [docs/signals.md](docs/signals.md).
+Solid black lines are data and addresses, dashed red lines are control signals. A dot is a wire junction, an arc is a crossing without a connection. A rectangle is a register, memory or block, a trapezoid is a multiplexer, the ALU has two inputs and one output, "and", "or", "=" are logic gates. An arrow with a name (`alu`, `dr`, `ar`, `read data`, `nzvc`, `ir.opcode`, `spec.reg`, `ready`, ...) leaves one block and arrives at a block in another diagram under the same name. Red signals without a drawn wire (`wr_ir`, `sel_spec`, `wr_spec`, `wr_cnt`, `dec_cnt` and the signals of the "control signals to datapath and cache" bus) are bits of the microinstruction fields. A full account of every signal (source, destination, size) is in [docs/signals.md](docs/signals.md).
 
 ### DataPath
 
 ![DataPath](docs/datapath.svg)
 
-- `rsel` выбирает номер регистра: `spec.reg` (из SPEC), `6` (sp) или `ir.spec1.reg` (приёмник `addn`/`muln`). `registers` (r0–r5, sp, fp) читаются в мультиплексор `a`.
-- `pc`: мультиплексор (`alu` или `+4`), `+4` — отдельный сумматор, чтобы выборка двигала `pc` параллельно с АЛУ. `pc` идёт в `+4` и в мультиплексор `a` (для `AR←PC` при выборке и `DR←PC` в `call`).
-- `bus` (`alu`, `read data`, порт ввода) заполняет `dr` и `br`; `ar` грузится только из `alu`.
-- Мультиплексор `a`: `0`, регистры, `pc`, `dr`. Мультиплексор `b`: `dr`, `br`, `0`, `4`, `neutral` (0 для `addn`, 1 для `muln`, выбирается `ir.opcode`).
-- АЛУ вычисляет результат `alu` и `flags` (регистр `nzvc`, перенос возвращается в АЛУ). `ir.opcode` с `alu_op` выбирает операцию.
-- Кэш получает `ar` (адрес) и `dr` (данные записи) и возвращает `read data` и `ready`. Порт вывода всегда пишет `br`.
+- `rsel` selects the register number: `spec.reg` (from SPEC), `6` (sp) or `ir.spec1.reg` (the `addn`/`muln` destination). `registers` (r0–r5, sp, fp) are read into multiplexer `a`.
+- `pc`: a multiplexer (`alu` or `+4`); `+4` is a separate adder so that fetch advances `pc` in parallel with the ALU. `pc` feeds `+4` and multiplexer `a` (for `AR←PC` during fetch and `DR←PC` in `call`).
+- `bus` (`alu`, `read data`, input port) fills `dr` and `br`; `ar` is loaded only from `alu`.
+- Multiplexer `a`: `0`, registers, `pc`, `dr`. Multiplexer `b`: `dr`, `br`, `0`, `4`, `neutral` (0 for `addn`, 1 for `muln`, selected by `ir.opcode`).
+- The ALU computes the result `alu` and `flags` (register `nzvc`, the carry is fed back into the ALU). `ir.opcode` together with `alu_op` selects the operation.
+- The cache receives `ar` (address) and `dr` (write data) and returns `read data` and `ready`. The output port always writes `br`.
 
 ### Control Unit
 
 ![Control Unit](docs/control_unit.svg)
 
-- `ir` (32 бита) разделён на `opcode`, `spec1`, `spec2`; грузится из `alu`.
-- `spec` (8 бит): мультиплексор выбирает `spec1`, `spec2` или `dr[31:24]`. В `spec` лежит описание одного операнда: режим [7:4] идёт в dispatch rom, номер регистра [3:0] идёт в `rsel` как `spec.reg`. В начале `addn`/`muln` через `spec` на один такт проходит число аргументов (`spec2`), которое копируется в `cnt`.
-- `dispatch rom` получает `opcode` (из `ir`), `mode` (из `spec`) и `kind` (какую таблицу читать: опкодов, режимов источника, режимов приёмника) и выдаёт адрес микрокоманды.
-- Мультиплексор `next` (4 входа): `addr` (переход), `dispatch rom`, `mra` (возврат), `mpc+1`. Выбор — `sel_next`. Сброс устанавливает `mpc = 0`, выборка следующей инструкции — обычный `jump` на адрес 0.
-- `next address logic` по `seq`, `spec.mode` и `cnt` выдаёт `kind`, `sel_next` и `wr_ra`. `mra` хранит `mpc+1` и служит адресом возврата из микроподпрограммы разбора операнда.
-- `wr_pc = pc_load or inc_pc or (pc_cond and taken)`; `taken` вырабатывает `condition check` по `ir.opcode` и `nzvc`.
-- `ready` из кэша — разрешение такта `mpc`.
+- `ir` (32 bits) is split into `opcode`, `spec1`, `spec2`; it is loaded from `alu`.
+- `spec` (8 bits): a multiplexer selects `spec1`, `spec2` or `dr[31:24]`. `spec` holds the description of one operand: the mode [7:4] goes to the dispatch rom, the register number [3:0] goes to `rsel` as `spec.reg`. At the start of `addn`/`muln` the argument count (`spec2`) passes through `spec` for one cycle and is copied into `cnt`.
+- `dispatch rom` receives `opcode` (from `ir`), `mode` (from `spec`) and `kind` (which table to read: opcodes, source modes, destination modes) and outputs a microinstruction address.
+- Multiplexer `next` (4 inputs): `addr` (jump), `dispatch rom`, `mra` (return), `mpc+1`. The choice is `sel_next`. Reset sets `mpc = 0`; fetching the next instruction is an ordinary `jump` to address 0.
+- `next address logic` produces `kind`, `sel_next` and `wr_ra` from `seq`, `spec.mode` and `cnt`. `mra` holds `mpc+1` and serves as the return address from the operand-decoding microsubroutine.
+- `wr_pc = pc_load or inc_pc or (pc_cond and taken)`; `taken` is produced by `condition check` from `ir.opcode` and `nzvc`.
+- `ready` from the cache is the clock enable of `mpc`.
 
-### Кэш
+### Cache
 
-![Кэш](docs/cache.svg)
+![Cache](docs/cache.svg)
 
-Кэш общий для команд и данных, прямого отображения, 64 строки по 4 слова (1 КиБ). Адрес `ar` делится на `tag` [15:10], `index` [9:4], `word` [3:2].
+The cache is shared by instructions and data, direct-mapped, 64 lines of 4 words (1 KiB). The address `ar` is split into `tag` [15:10], `index` [9:4], `word` [3:2].
 
-- `tag store` (valid + tag, 64×7 бит) и `data` (64×128 бит) читаются по `index`. Компаратор сравнивает `tag` и `stored tag`, `and` с `valid` даёт `hit`.
-- `word mux 4:1` выбирает слово строки по `ar.word`: при попадании `read data` идёт прямо в DataPath, `cache fsm` только поднимает `ready`.
-- При промахе `cache fsm` загружает 4 слова из памяти: `mem_rd`, ждёт `mem_done` (10 тактов на слово), пишет слово в `data` (`we_data`), `next_word` двигает `word cnt`, на последнем слове (`last`) пишет `valid` и тег (`we_tag`) и поднимает `ready`.
-- `fword mux` выбирает номер слова: `ar.word` (обычный доступ) или `word cnt` (загрузка строки); режим задаёт `fill`. `fword` идёт в `data` (в какое слово писать) и в память (младшие биты адреса); адрес памяти — `tag`, `index` из `ar` плюс `fword`.
-- Мультиплексор на входе `data` (`fill`): слово из памяти (загрузка) или `dr` (запись с попаданием). Запись сквозная: `dr` всегда пишется в память (`mem_wr`).
-- `data` — быстрая копия 64 строк, `memory` — основная память 64 КиБ (10 тактов на слово), в которой лежит всё содержимое.
+- `tag store` (valid + tag, 64×7 bits) and `data` (64×128 bits) are read by `index`. A comparator compares `tag` with `stored tag`; `and` with `valid` gives `hit`.
+- `word mux 4:1` selects the line word by `ar.word`: on a hit `read data` goes straight to the DataPath and `cache fsm` only raises `ready`.
+- On a miss `cache fsm` loads 4 words from memory: `mem_rd`, waits for `mem_done` (10 cycles per word), writes the word into `data` (`we_data`), `next_word` advances `word cnt`; on the last word (`last`) it writes `valid` and the tag (`we_tag`) and raises `ready`.
+- `fword mux` selects the word number: `ar.word` (normal access) or `word cnt` (line fill); the mode is set by `fill`. `fword` goes to `data` (which word to write) and to memory (the low address bits); the memory address is `tag`, `index` from `ar` plus `fword`.
+- The multiplexer at the `data` input (`fill`): a word from memory (fill) or `dr` (write hit). The write is write-through: `dr` is always written to memory (`mem_wr`).
+- `data` is a fast copy of 64 lines, `memory` is the 64 KiB main memory (10 cycles per word) that holds all the contents.
 
-### Сигналы
+### Signals
 
-Всего 35 управляющих сигналов (16 в DataPath, 13 в Control Unit, 12 в кэше, 6 из них общие). Подробная таблица — [docs/signals.md](docs/signals.md); краткая:
+There are 35 control signals in total (16 in the DataPath, 13 in the Control Unit, 12 in the cache, 6 of them shared). A detailed table is in [docs/signals.md](docs/signals.md); a short one:
 
-| Сигнал | Откуда | Куда | Действие |
+| Signal | From | To | Action |
 |---|---|---|---|
-| `sel_a`, `sel_b`, `alu_op` | поля `a`, `b`, `alu` | DataPath | входы и операция АЛУ |
-| `sel_reg` | поле `reg` | DataPath | номер регистра: `spec.reg`, `sp`, `ir.spec1.reg` |
-| `sel_bus`, `in` | поле `dr` | DataPath | что заносить в `dr` и `br`: АЛУ, кэш, порт |
-| `wr_reg`, `wr_ar`, `wr_dr`, `wr_br`, `wr_flags` | поле `latch` | DataPath (`wr_ar` — и кэш) | защёлки |
-| `inc_pc` | поле `latch` | DataPath, `or` в CU | `PC ← PC+4` |
-| `wr_pc` | `or` в CU | DataPath | запись `PC` |
-| `pc_cond`, `pc_load` | поле `latch` | `and`, `or` в CU | условная и безусловная загрузка `PC` |
-| `wr_ir`, `sel_spec`, `wr_spec`, `wr_cnt`, `dec_cnt` | поля микрокоманды | Control Unit | защёлки и выбор CU |
-| `kind`, `sel_next`, `wr_ra` | `next address logic` | dispatch rom, `next`, `mra` | выбор таблицы, адреса и запись возврата |
-| `rd`, `wr` | поле `mem` | `cache fsm` | запрос чтения или записи по `ar` |
-| `out` | поле `out` | порт вывода | вывод `br` |
-| `ready` | `cache fsm` | `mpc` | пока 0, `mpc` и регистры не защёлкиваются |
-| `we_tag`, `we_data`, `fill`, `next_word` | `cache fsm` | массивы, мультиплексоры, `word cnt` | загрузка строки |
-| `mem_rd`, `mem_wr` | `cache fsm` | память | чтение, сквозная запись |
-| `mem_done`, `last` | память, `word cnt` | `cache fsm` | слово получено, четвёртое слово |
+| `sel_a`, `sel_b`, `alu_op` | fields `a`, `b`, `alu` | DataPath | ALU inputs and operation |
+| `sel_reg` | field `reg` | DataPath | register number: `spec.reg`, `sp`, `ir.spec1.reg` |
+| `sel_bus`, `in` | field `dr` | DataPath | what to load into `dr` and `br`: ALU, cache, port |
+| `wr_reg`, `wr_ar`, `wr_dr`, `wr_br`, `wr_flags` | field `latch` | DataPath (`wr_ar` also the cache) | latches |
+| `inc_pc` | field `latch` | DataPath, `or` in CU | `PC ← PC+4` |
+| `wr_pc` | `or` in CU | DataPath | write `PC` |
+| `pc_cond`, `pc_load` | field `latch` | `and`, `or` in CU | conditional and unconditional `PC` load |
+| `wr_ir`, `sel_spec`, `wr_spec`, `wr_cnt`, `dec_cnt` | microinstruction fields | Control Unit | CU latches and selection |
+| `kind`, `sel_next`, `wr_ra` | `next address logic` | dispatch rom, `next`, `mra` | table selection, address selection and return-address write |
+| `rd`, `wr` | field `mem` | `cache fsm` | read or write request at `ar` |
+| `out` | field `out` | output port | output `br` |
+| `ready` | `cache fsm` | `mpc` | while 0, `mpc` and the registers are not latched |
+| `we_tag`, `we_data`, `fill`, `next_word` | `cache fsm` | arrays, multiplexers, `word cnt` | line fill |
+| `mem_rd`, `mem_wr` | `cache fsm` | memory | read, write-through |
+| `mem_done`, `last` | memory, `word cnt` | `cache fsm` | word received, fourth word |
 
-## Микрокод
+## Microcode
 
-Микропрограммы лежат в отдельной памяти ([microcode.go](internal/machine/microcode.go)), модель на каждом такте читает микрокоманду по `mPC` и интерпретирует её поля. Формат микрокоманды (38 бит):
+Microprograms live in a separate memory ([microcode.go](internal/machine/microcode.go)); on every cycle the model reads a microinstruction at `mPC` and interprets its fields. Microinstruction format (38 bits):
 
-| Поле | `a` | `b` | `alu` | `latch` | `reg` | `spec` | `dr` | `mem` | `out` | `seq` | `addr` |
+| Field | `a` | `b` | `alu` | `latch` | `reg` | `spec` | `dr` | `mem` | `out` | `seq` | `addr` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Бит | 2 | 3 | 2 | 12 | 2 | 2 | 2 | 2 | 1 | 3 | 7 |
+| Bits | 2 | 3 | 2 | 12 | 2 | 2 | 2 | 2 | 1 | 3 | 7 |
 
-`latch` кодируется унитарно (по биту на сигнал); в модели поля хранятся структурой Go.
+`latch` is one-hot encoded (one bit per signal); in the model the fields are stored in a Go struct.
 
-| `seq` | Следующий адрес |
+| `seq` | Next address |
 |---|---|
 | next | `mPC+1` |
 | jump | `addr` |
-| by opcode | таблица опкодов |
-| call src | таблица режимов источника, `mRA ← mPC+1` |
-| dst | приёмник регистр: `addr`; иначе таблица режимов приёмника, `mRA ← mPC+1` |
+| by opcode | opcode table |
+| call src | source mode table, `mRA ← mPC+1` |
+| dst | register destination: `addr`; otherwise the destination mode table, `mRA ← mPC+1` |
 | return | `mRA` |
-| cnt loop | `addr`, пока `CNT ≠ 0` после декремента, иначе 0 |
-| halt | останов |
+| cnt loop | `addr` while `CNT ≠ 0` after the decrement, otherwise 0 |
+| halt | stop |
 
-Выборка операнда (`call src`, `dst`) — микроподпрограммы, общие для всех инструкций. После `dst` непосредственно следует путь «приёмник в памяти», а путь «приёмник — регистр» достигается через `addr`; поэтому обе выборки возвращаются на `mPC+1` и нужен один инкрементор. Отдельный такт на проверку «регистр или память» не тратится.
+Operand fetch (`call src`, `dst`) consists of microsubroutines shared by all instructions. After `dst` the "memory destination" path follows directly, and the "register destination" path is reached through `addr`; so both fetches return to `mPC+1` and only one incrementer is needed. No separate cycle is spent checking "register or memory".
 
 <details>
-<summary>Память микропрограмм (docs/microcode.txt)</summary>
+<summary>Microprogram memory (docs/microcode.txt)</summary>
 
 ```text
 00  AR<-PC                     next
@@ -586,36 +586,36 @@ mode -> mPC (src, dst):
 
 </details>
 
-## Тестирование
+## Testing
 
-Golden-тест — один YAML-файл в [golden/](golden): исходный код, ввод, машинный код с мнемониками и данными, вывод, итоговые показатели и журнал (начало и конец работы). Тест берёт исходник из `examples/NAME.lisp`, ввод из `examples/NAME.txt` (если файла нет, ввод пуст), транслирует, запускает модель и сравнивает всё с эталоном.
+A golden test is a single YAML file in [golden/](golden): source code, input, machine code with mnemonics and data, output, summary figures and the log (the beginning and end of the run). The test takes the source from `examples/NAME.lisp` and the input from `examples/NAME.txt` (if there is no such file, the input is empty), translates it, runs the model and compares everything with the reference.
 
-| Тест | Что показывает |
+| Test | What it shows |
 |---|---|
-| [hello](golden/hello.yml) | статическая `pstr`, вывод через порт |
-| [cat](golden/cat.yml) | бесконечный ввод, останов по пустому буферу |
-| [hello_user_name](golden/hello_user_name.yml) | чтение строки в массив |
-| [sort](golden/sort.yml) | ввод списка чисел с длиной, сортировка вставками |
+| [hello](golden/hello.yml) | static `pstr`, output through a port |
+| [cat](golden/cat.yml) | endless input, stop on an empty buffer |
+| [hello_user_name](golden/hello_user_name.yml) | reading a string into an array |
+| [sort](golden/sort.yml) | input of a number list with its length, insertion sort |
 | [double_precision](golden/double_precision.yml) | `add`+`adc`, `sub`+`sbc`, `mulh`, 20! |
-| [power_many](golden/power_many.yml) | алгоритм варианта, переполнение даёт `0xCCCCCCCC` |
-| [glob_match](golden/glob_match.yml) | алгоритм варианта, рекурсия с возвратом |
-| [linear_filter](golden/linear_filter.yml) | работа кэша: промахи, попадания, ожидание в журнале |
-| [expressions](golden/expressions.yml) | особенности `lisp` и `cisc`: всё выражение, рекурсия, `addn`, `muln` |
-| [factorial](golden/factorial.yml) | задание преподавателя: рекурсивный факториал 4 |
+| [power_many](golden/power_many.yml) | the variant's algorithm, overflow gives `0xCCCCCCCC` |
+| [glob_match](golden/glob_match.yml) | the variant's algorithm, recursion with backtracking |
+| [linear_filter](golden/linear_filter.yml) | cache behavior: misses, hits, waiting in the log |
+| [expressions](golden/expressions.yml) | features of `lisp` and `cisc`: everything is an expression, recursion, `addn`, `muln` |
+| [factorial](golden/factorial.yml) | instructor's task: recursive factorial of 4 |
 
-Дополнительно [machine_test.go](internal/machine/machine_test.go) проверяет такты инструкций и тайминги кэша.
+Additionally, [machine_test.go](internal/machine/machine_test.go) checks instruction cycles and cache timing.
 
 ```sh
-go test -v -run '^TestGolden$' .   # видно каждый golden-тест: --- PASS: TestGolden/factorial
-go test ./...                      # всё
-go test -update .                  # перезаписать эталоны после намеренных изменений
+go test -v -run '^TestGolden$' .   # shows each golden test: --- PASS: TestGolden/factorial
+go test ./...                      # everything
+go test -update .                  # overwrite the references after intentional changes
 ```
 
-**Как это видно в CI.** [ci.yml](.github/workflows/ci.yml) запускает шаги по порядку: `gofmt`, `golangci-lint` со всеми линтерами (отключения обоснованы в [.golangci.yml](.golangci.yml)), отдельный шаг **Golden tests** (`go test -v -run '^TestGolden$'`, каждый тест в логе отдельной строкой), юнит-тесты с покрытием и шаг **Golden report**, который выводит итог по golden-тестам на страницу запуска (Summary).
+**How it looks in CI.** [ci.yml](.github/workflows/ci.yml) runs the steps in order: `gofmt`, `golangci-lint` with all linters (the exclusions are justified in [.golangci.yml](.golangci.yml)), a separate **Golden tests** step (`go test -v -run '^TestGolden$'`, each test on its own line in the log), unit tests with coverage, and a **Golden report** step that prints the golden test summary on the run page (Summary).
 
-### Влияние кэша
+### Effect of the cache
 
-| Программа | Такты с кэшем | Без кэша | Ускорение | Доля промахов чтения |
+| Program | Cycles with cache | Without cache | Speedup | Read miss rate |
 |---|---|---|---|---|
 | hello | 3616 | 7609 | 2.10× | 3.9 % |
 | cat | 1060 | 2273 | 2.14× | 3.2 % |
@@ -629,24 +629,24 @@ go test -update .                  # перезаписать эталоны п�
 | factorial | 2741 | 3590 | 1.31× | 13.7 % |
 
 
-## Слабые места и как они обрабатываются
+## Weak spots and how they are handled
 
-| Ситуация | Что происходит | Цена |
+| Situation | What happens | Cost |
 |---|---|---|
-| Промах кэша при чтении | `ready = 0`, контроллер загружает 4 слова строки по 10 тактов, затем попадание | 41 такт вместо 1 |
-| Запись | write-through без аллокации: всегда 10 тактов, строка обновляется только при попадании | 10 тактов |
-| Конфликт кэша (код и данные на одну строку) | строки вытесняют друг друга; например данные по `0x2000` и код на строке 0 дают 91 такт вместо 11 | до ×8 на обращение |
-| Кэш невыгоден | при доле промахов более 22,5 % кэш медленнее памяти (`1 + 40·m > 10`); поэтому 64 строки, а не 16 | см. раздел «Почему кэш 64 строки» |
-| Операнд не помещается в инструкцию | непосредственное значение и адрес лежат в отдельных словах после заголовка, длина инструкции переменная; значения шире 32 бит не бывает | +1 слово = +1 чтение |
-| Обращение к невыровненному адресу или за 64 КиБ | ошибка модели `invalid address`, моделирование останавливается | — |
-| Неизвестный опкод, неверный режим операнда (`imm` в приёмнике) | ошибка `unknown opcode` или `invalid source/destination mode` | — |
-| Деление на 0 | ошибка `division by zero` | — |
-| Чтение из пустого ввода | `ErrInputEmpty`: нормальная остановка по концу ввода | — |
-| Переполнение стека, выход за границы массива | не проверяется (без типов и защиты памяти) | — |
-| Переполнение арифметики | 32-битная с флагами `NZVC`; 64-битная арифметика — через `add`+`adc`, `sub`+`sbc` | — |
-| `read-int` | поглощает разделитель после числа; за последним числом нужен перевод строки | — |
+| Read cache miss | `ready = 0`, the controller loads the 4 words of the line at 10 cycles each, then a hit | 41 cycles instead of 1 |
+| Write | write-through with no allocation: always 10 cycles, the line is updated only on a hit | 10 cycles |
+| Cache conflict (code and data on the same line) | the lines evict each other; for example data at `0x2000` and code on line 0 give 91 cycles instead of 11 | up to ×8 per access |
+| Cache not beneficial | with a miss rate above 22.5% the cache is slower than memory (`1 + 40·m > 10`); hence 64 lines rather than 16 | see the section "Why the cache has 64 lines" |
+| Operand does not fit in the instruction | the immediate value and address are in separate words after the header, so instruction length is variable; values wider than 32 bits do not exist | +1 word = +1 read |
+| Access to an unaligned address or beyond 64 KiB | model error `invalid address`, the simulation stops | — |
+| Unknown opcode, invalid operand mode (`imm` as a destination) | error `unknown opcode` or `invalid source/destination mode` | — |
+| Division by 0 | error `division by zero` | — |
+| Read from empty input | `ErrInputEmpty`: a normal stop at the end of input | — |
+| Stack overflow, array out of bounds | not checked (no types and no memory protection) | — |
+| Arithmetic overflow | 32-bit with `NZVC` flags; 64-bit arithmetic via `add`+`adc`, `sub`+`sbc` | — |
+| `read-int` | consumes the delimiter after the number; the last number must be followed by a newline | — |
 
-## Пример использования
+## Usage example
 
 ```console
 $ go run ./cmd/translator examples/hello_user_name.lisp hello.bin

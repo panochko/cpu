@@ -1,10 +1,10 @@
-# Язык программирования
+# Programming language
 
-Синтаксис, семантика и примитивы входного языка (Lisp-подобный). Короткая сводка — в [README](../README.md#язык).
+Syntax, semantics and primitives of the input language (Lisp-like). A short summary is in the [README](../README.md#language).
 
-## Язык программирования
+## Programming language
 
-## Синтаксис
+## Syntax
 
 ```ebnf
 program  ::= { form }
@@ -18,7 +18,7 @@ list     ::= "(" "setq" symbol expr ")"
            | "(" "let" "(" { "(" symbol expr ")" } ")" { expr } ")"
            | "(" "array" number ")"
            | "(" operator { expr } ")"
-           | "(" symbol { expr } ")"          ; вызов функции
+           | "(" symbol { expr } ")"          ; function call
 operator ::= "+" | "-" | "*" | "/" | "mod" | "mulh" | "shr"
            | "logand" | "logior" | "logxor"
            | "=" | "/=" | "<" | "<=" | ">" | ">=" | "and" | "or" | "not"
@@ -29,30 +29,30 @@ string   ::= '"' { stringchar | "\\n" | '\\"' | "\\\\" } '"'
 comment  ::= ";" { any } newline
 ```
 
-## Семантика
+## Semantics
 
-- **Стратегия вычислений:** строгая (call-by-value), аргументы вычисляются слева направо. `if`, `and`, `or` вычисляют только нужные ветви.
-- **Всё является выражением** и имеет значение:
-  - `setq` и `store` возвращают присвоенное значение;
-  - `if` без третьего аргумента в ложной ветви даёт 0;
-  - `progn`, `let` и функция возвращают значение последнего выражения;
-  - `while` возвращает значение тела на последней итерации или 0;
-  - `and` возвращает 0 или значение последнего аргумента, `or` — первое ненулевое значение или 0;
-  - сравнения и `not` возвращают 1 или 0.
-- **Области видимости:** лексические. Локальные — параметры функции и имена из `let` (связывает последовательно, как `let*`). Любое другое имя, которому есть `setq`, — глобальная переменная с начальным значением 0.
-- **Типизация:** отсутствует, всё есть 32-битное слово. Число, символ и адрес не различаются, границы массивов не проверяются.
-- **Литералы:** целые (десятичные и `0x`), символьные (`#\a`), строковые (значение — адрес `pstr`).
-- **Функции:** только на верхнем уровне, рекурсия поддерживается, функции не являются значениями.
-- `(+ a b c …)` и `(* a b c …)` принимают до 255 аргументов.
+- **Evaluation strategy:** strict (call-by-value), arguments are evaluated left to right. `if`, `and`, `or` evaluate only the branches they need.
+- **Everything is an expression** and has a value:
+  - `setq` and `store` return the assigned value;
+  - `if` without a third argument gives 0 in the false branch;
+  - `progn`, `let` and a function return the value of the last expression;
+  - `while` returns the value of the body on the last iteration, or 0;
+  - `and` returns 0 or the value of the last argument, `or` returns the first nonzero value or 0;
+  - comparisons and `not` return 1 or 0.
+- **Scoping:** lexical. Locals are function parameters and names bound by `let` (which binds sequentially, like `let*`). Any other name that has a `setq` is a global variable with initial value 0.
+- **Typing:** none, everything is a 32-bit word. Numbers, characters and addresses are not distinguished, and array bounds are not checked.
+- **Literals:** integers (decimal and `0x`), characters (`#\a`), strings (the value is the address of a `pstr`).
+- **Functions:** top level only, recursion is supported, functions are not values.
+- `(+ a b c …)` and `(* a b c …)` accept up to 255 arguments.
 
-| Примитив | Действие |
+| Primitive | Action |
 |---|---|
-| `(array N)` | адрес статического массива из `N` слов, `N` — литерал |
-| `(load a)`, `(store a v)` | чтение и запись слова по адресу |
-| `(add64 d s)`, `(sub64 d s)` | 64-битные `d ← d ± s`, аргументы — адреса пар `[младшее, старшее]`; возвращает `d` |
-| `(mulh a b)` | старшие 32 бита беззнакового произведения |
-| `(read-char)`, `(print-char c)` | ввод и вывод байта |
+| `(array N)` | address of a static array of `N` words, `N` is a literal |
+| `(load a)`, `(store a v)` | read and write a word at an address |
+| `(add64 d s)`, `(sub64 d s)` | 64-bit `d ← d ± s`; arguments are addresses of `[low, high]` pairs; returns `d` |
+| `(mulh a b)` | high 32 bits of the unsigned product |
+| `(read-char)`, `(print-char c)` | byte input and output |
 
-Библиотека на самом языке ([prelude.lisp](internal/translator/prelude.lisp)): `print-str`, `read-line`, `read-int`, `print-int`, `print-hex`. В бинарный файл попадают только вызванные функции.
+Library written in the language itself ([prelude.lisp](internal/translator/prelude.lisp)): `print-str`, `read-line`, `read-int`, `print-int`, `print-hex`. Only the functions that are called end up in the binary.
 
-`read-int` поглощает разделитель после числа, поэтому за последним числом во вводе нужен перевод строки.
+`read-int` consumes the delimiter after the number, so the last number in the input must be followed by a newline.
